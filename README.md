@@ -1,2 +1,2 @@
 # aoc
-Advent of Code Submissions
+[Advent Of Code](https://adventofcode.com/) submissions.
