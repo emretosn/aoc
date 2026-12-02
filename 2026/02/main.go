@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"fmt"
 	"os"
+	"strings"
 )
 
 func readFile(path string) string {
@@ -25,10 +26,7 @@ func readFile(path string) string {
 	return line
 }
 
-func main() {
-	program := readFile("input.txt")
-	idxes := map[rune]int{'r': 1, 'o': 2, 'y': 3, 'g': 4, 'b': 5, 'v': 6}
-
+func countSteps(program string, idxes map[rune]int) int {
 	steps, cur := 0, 'r'
 	for _, r := range program {
 		if r == cur {
@@ -41,5 +39,28 @@ func main() {
 			cur = r
 		}
 	}
-	fmt.Println(steps)
+	return steps
+}
+
+func orderedProgram(program string, longOrder []rune) string {
+	pCMap := make(map[rune]int)
+	for _, r := range program {
+		pCMap[r]++
+	}
+	var sb strings.Builder
+	for _, r := range longOrder {
+		sb.WriteString(strings.Repeat(string(r), pCMap[r]))
+	}
+	return sb.String()
+}
+
+func main() {
+	program := readFile("input.txt")
+	idxes := map[rune]int{'r': 1, 'o': 2, 'y': 3, 'g': 4, 'b': 5, 'v': 6}
+	longOrder := []rune{'r', 'v', 'b', 'g', 'y', 'o'}
+
+	oProgram := orderedProgram(program, longOrder)
+
+	fmt.Println(countSteps(program, idxes))
+	fmt.Println(countSteps(oProgram, idxes))
 }
