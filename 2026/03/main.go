@@ -32,19 +32,21 @@ type pos struct {
 	col int
 }
 
-func posMap(lines []string) map[pos]struct{} {
+func positions(lines []string) (map[pos]struct{}, []pos) {
 	pMap := make(map[pos]struct{})
+	var pSlice []pos
 	for i, l := range lines {
 		for j, r := range l {
 			if r == 35 {
 				pMap[pos{i,j}] = struct{}{}
+				pSlice = append(pSlice, pos{i,j})
 			}
 		}
 	}
-	return pMap
+	return pMap, pSlice
 }
 
-func checkSquare(lines []string, pMap map[pos]struct{}) int {
+func checkSquares(lines []string, pMap map[pos]struct{}) int {
 	ret := 0
 	for i, l := range lines {
 		for j, r := range l {
@@ -64,9 +66,32 @@ func checkSquare(lines []string, pMap map[pos]struct{}) int {
 	return ret
 }
 
+func checkRotSquares(pSlice []pos, pMap map[pos]struct{}) int {
+	ret := 0
+	for i, sOne := range pSlice {
+		for _, sTwo := range pSlice[i+1:] {
+			distX := sOne.row - sTwo.row
+			distY := sOne.col - sTwo.col
+			_, oklb := pMap[pos{sOne.row+distY, sOne.col-distX}]
+			_, okrb := pMap[pos{sTwo.row+distY, sTwo.col-distX}]
+			_, oklbneg := pMap[pos{sOne.row-distY, sOne.col+distX}]
+			_, okrbneg := pMap[pos{sTwo.row-distY, sTwo.col+distX}]
+			if oklb && okrb {
+				ret++
+			}
+			if oklbneg && okrbneg {
+				ret++
+			}
+
+		}
+	}
+	return ret/4
+}
+
 
 func main() {
 	lines := readFile("input.txt")
-	pMap := posMap(lines)
-	fmt.Println(checkSquare(lines, pMap))
+	pMap, pSlice := positions(lines)
+	fmt.Println(checkSquares(lines, pMap))
+	fmt.Println(checkRotSquares(pSlice, pMap))
 }
