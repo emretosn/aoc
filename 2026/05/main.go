@@ -39,19 +39,7 @@ func bkspNum(display int) int {
 	return display / 10
 }
 
-func main() {
-	buttons := []func(int) int {
-		func(x int) int { return mulNum(x, 9) },
-		func(x int) int { return changeNum(x, 0, 5) },
-		func(x int) int { return changeNum(x, 1, 9) },
-		func(x int) int { return mulNum(x, 6) },
-		func(x int) int { return pushNum(x, 9) },
-		func(x int) int { return divNum(x, 2) },
-		func(x int) int { return pushNum(x, 6) },
-		func(x int) int { return octNum(x) },
-		func(x int) int { return bkspNum(x) },
-	}
-
+func threeButtons(buttons []func(int) int) int {
 	reachable := make(map[int]struct{})
 	display := 0
 	for _, bOne := range buttons {
@@ -72,5 +60,45 @@ func main() {
 	for k := range reachable {
 		ret += k
 	}
-	fmt.Println(ret)
+	return ret
+}
+
+func fourDigits(buttons []func(int) int) int {
+	nums := map[int]struct{} {
+		0: {},
+	}
+	q := []int{0}
+	for len(q) > 0 {
+		for _, b := range buttons {
+			res := b(q[0])
+			if _, ok := nums[res]; !ok && res < 10000 {
+				q = append(q, res)
+				nums[res] = struct{}{}
+			}
+		}
+		q = q[1:]
+	}
+
+	ret := 0
+	for k := range nums {
+		ret += k
+	}
+	return ret
+}
+
+func main() {
+	buttons := []func(int) int {
+		func(x int) int { return mulNum(x, 9) },
+		func(x int) int { return changeNum(x, 0, 5) },
+		func(x int) int { return changeNum(x, 1, 9) },
+		func(x int) int { return mulNum(x, 6) },
+		func(x int) int { return pushNum(x, 9) },
+		func(x int) int { return divNum(x, 2) },
+		func(x int) int { return pushNum(x, 6) },
+		func(x int) int { return octNum(x) },
+		func(x int) int { return bkspNum(x) },
+	}
+
+	fmt.Println(threeButtons(buttons))
+	fmt.Println(fourDigits(buttons))
 }
