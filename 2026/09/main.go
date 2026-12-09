@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 )
 
@@ -16,7 +17,7 @@ func readFile(path string) [][]rune {
 
 	scanner := bufio.NewScanner(f)
 	var runes [][]rune
-	for i := 0; scanner.Scan(); i++ {
+	for scanner.Scan() {
 		runes = append(runes, []rune(scanner.Text()))
 	}
 	if err := scanner.Err(); err != nil {
@@ -43,26 +44,125 @@ func (g grid) right(i, j int) bool { return j < len(g[i])-1 && strings.ContainsR
 
 func (g grid) blockedRight(i, j int) bool { return j == len(g[i])-1 || !strings.ContainsRune(".-7J", g[i][j+1]) }
 
-func (g grid) fillTraces() {
+func (g grid) evaluatePoint(i, j int, noLoops bool) []rune {
+	var ret []rune
+	if !g.blockedUp(i, j) && !g.blockedDown(i,j) && !g.left(i,j) && !g.right(i,j) { ret = append(ret, '|') }
+	if !g.blockedLeft(i,j) && !g.blockedRight(i,j) && !g.up(i, j) && !g.down(i,j) { ret = append(ret, '-') }
+	if !g.blockedRight(i, j) && !g.blockedDown(i,j) && !g.up(i,j) && !g.left(i,j) { ret = append(ret, 'F') }
+	if !g.blockedLeft(i, j) && !g.blockedDown(i,j) && !g.up(i,j) && !g.right(i,j) { ret = append(ret, '7') }
+	if !g.blockedUp(i, j) && !g.blockedRight(i,j) && !g.left(i,j) && !g.down(i,j) { ret = append(ret, 'L') }
+	if !g.blockedUp(i, j) && !g.blockedLeft(i,j) && !g.down(i,j) && !g.right(i,j) { ret = append(ret, 'J') }
+	if noLoops { ret = slices.DeleteFunc(ret, func(r rune) bool { return g.closesEarlyLoop(i, j, r) }) }
+	return ret
+}
+
+func (g grid) certainNext(ci, cj, pi, pj int) (int, int, bool) {
+	candidates := []rune{g[ci][cj]}
+	if g[ci][cj] == '.' { candidates = g.evaluatePoint(ci, cj, false) }
+	for _, d := range dirs[candidates[0]] {
+		ni, nj := ci+d[0], cj+d[1]
+		if ni == pi && nj == pj { continue }
+		if !slices.ContainsFunc(candidates, func(c rune) bool { return dirs[c][0] != d && dirs[c][1] != d }) { return ni, nj, true }
+	}
+	return 0, 0, false
+}
+
+func (g grid) closesEarlyLoop(i, j int, r rune) bool {
+	d := dirs[r]
+	ai, aj, bi, bj := i+d[0][0], j+d[0][1], i+d[1][0], j+d[1][1]
+	pi, pj, ci, cj := i, j, ai, aj
+	for n := 2; ; n++ {
+		if (ci == bi && cj == bj) || (ci == i && cj == j) { return n < g.openCells() }
+		ni, nj, ok := g.certainNext(ci, cj, pi, pj)
+		if !ok { return false }
+		pi, pj, ci, cj = ci, cj, ni, nj
+	}
+}
+
+func (g grid) openCells() int {
+	n := 0
+	for _, t := range g {
+		for _, r := range t {
+			if r != '#' { n++ }
+		}
+	}
+	return n
+}
+
+func (g grid) fillTraces(noLoops bool) bool {
 	for changed := true; changed; {
 		changed = false
 		for i, t := range g {
 			for j, r := range t {
 				if r != '.' { continue }
-				cnt := 0
-				var candidate rune
-				if !g.blockedUp(i, j) && !g.blockedDown(i,j) && !g.left(i,j) && !g.right(i,j) { cnt++; candidate = '|' }
-				if !g.blockedLeft(i,j) && !g.blockedRight(i,j) && !g.up(i, j) && !g.down(i,j) { cnt++; candidate = '-' }
-				if !g.blockedRight(i, j) && !g.blockedDown(i,j) && !g.up(i,j) && !g.left(i,j) { cnt++; candidate = 'F' }
-				if !g.blockedLeft(i, j) && !g.blockedDown(i,j) && !g.up(i,j) && !g.right(i,j) { cnt++; candidate = '7' }
-				if !g.blockedUp(i, j) && !g.blockedRight(i,j) && !g.left(i,j) && !g.down(i,j) { cnt++; candidate = 'L' }
-				if !g.blockedUp(i, j) && !g.blockedLeft(i,j) && !g.down(i,j) && !g.right(i,j) { cnt++; candidate = 'J' }
-				if cnt == 1 { t[j] = candidate; changed = true }
+				candidates := g.evaluatePoint(i, j, noLoops)
+				if len(candidates) == 0 { return false }
+				if len(candidates) == 1 { t[j] = candidates[0]; changed = true }
 			}
 		}
 	}
+	return true
 }
 
+func (g grid) solveGrid() (grid, bool) {
+	gCopy := make(grid, len(g))
+	for i := range g { gCopy[i] = slices.Clone(g[i]) }
+
+	if !gCopy.fillTraces(true) {
+		return nil, false
+	}
+
+	di, dj := -1, -1
+	find:
+	for i, gc := range gCopy {
+		for j, r := range gc {
+			if r == '.' { di, dj = i, j; break find }
+		}
+	}
+
+	if di < 0 { return gCopy, gCopy.isSingleLoop() }
+
+	for _, s := range gCopy.evaluatePoint(di, dj, true) {
+		gCopy[di][dj] = s
+		if solved, ok := gCopy.solveGrid(); ok {
+			return solved, true
+		}
+	}
+
+	return nil, false
+}
+
+var dirs = map[rune][2][2]int{
+	'|': {{-1, 0}, {1, 0}},
+	'-': {{0, -1}, {0, 1}},
+	'F': {{0, 1}, {1, 0}},
+	'7': {{0, -1}, {1, 0}},
+	'L': {{-1, 0}, {0, 1}},
+	'J': {{-1, 0}, {0, -1}},
+}
+
+func (g grid) isSingleLoop() bool {
+	total, si, sj := 0, -1, -1
+	for i, t := range g {
+		for j, r := range t {
+			if r != '#' {
+				total++
+				if si < 0 { si, sj = i, j }
+			}
+		}
+	}
+	if total == 0 { return false }
+
+	pi, pj, ci, cj := -1, -1, si, sj
+	for n := 1; ; n++ {
+		d := dirs[g[ci][cj]]
+		ni, nj := ci+d[0][0], cj+d[0][1]
+		if ni == pi && nj == pj { ni, nj = ci+d[1][0], cj+d[1][1] }
+		pi, pj, ci, cj = ci, cj, ni, nj
+		if ci == si && cj == sj { return n == total }
+		if n > total { return false }
+	}
+}
 
 var traceTimes = map[rune]int{
 	'|': 2,
@@ -72,7 +172,6 @@ var traceTimes = map[rune]int{
 	'L': 11,
 	'J': 13,
 }
-
 
 func (g grid) printTime() int {
 	time := 0
@@ -89,6 +188,10 @@ func (g grid) printTime() int {
 func main() {
 	traces := readFile("input.txt")
 	g := grid(traces)
-	g.fillTraces()
+
+	g.fillTraces(false)
 	fmt.Println(g.printTime())
+
+	solved, _ := g.solveGrid()
+	fmt.Println(solved.printTime())
 }
